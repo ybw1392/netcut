@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>上传文件</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f5f5f5;
+            margin: 0;
+            padding: 0;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #fff;
+            border-radius: 5px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            margin-top: 20px;
+        }
+
+        input[type="file"], input[type="button"], textarea {
+            margin-top: 10px;
+            padding: 5px;
+            border: 1px solid #ccc;
+            border-radius: 3px;
+        }
+
+        input[type="button"] {
+            background-color: #007bff;
+            color: #fff;
+            cursor: pointer;
+        }
+
+        ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        ul li {
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <form id="uploadForm" enctype="multipart/form-data" action="http://www.ybw139.com:9600/upload" method="post">
+            <input type="file" name="uploadfile" />
+            <input type="hidden" name="token" value="{{.token}}" />
+            <input type="button" value="上传" onclick="uploadFile()" />
+        </form>
+
+        <div>
+            <label for="message">剪切板:</label>
+            <form id="saveForm" action="http://www.ybw139.com:9600/save" method="post">
+                <textarea id="message" name="content" rows="15" cols="50">{{.content}}</textarea>
+                <input type="button" value="保存" onclick="saveContent()">
+            </form>
+        </div>
+
+        <div>
+            <ul>
+                <li><a href="#">下载列表</a></li>
+                {{.list}}
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        function uploadFile() {
+            var form = document.getElementById('uploadForm');
+            var formData = new FormData(form);
+            var xhr = new XMLHttpRequest();
+            xhr.open('POST', 'http://www.ybw139.com:9600/upload', true);
+            xhr.send(formData);
+            setTimeout(()=>{
+                location.reload();
+            },3000);
+        }
+
+        function saveContent() {
+            var form = document.getElementById('saveForm');
+            var formData = new FormData(form);
+            var xhr = new XMLHttpRequest();
+            xhr.open('POST', 'http://www.ybw139.com:9600/save', true);
+            xhr.send(formData);
+
+            xhr.onreadystatechange = function() {
+                if (xhr.readyState === 4 && xhr.status === 200) {
+                    location.reload();
+                }
+            };
+        }
+        function deleteFile(fileName) {
+            fetch(fileName);
+            location.reload();
+        }
+    </script>
+</body>
+</html>

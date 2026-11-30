@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>网络剪贴板</title>
+<style>
+  :root {
+    --bg: #eef2f8;
+    --card: #ffffff;
+    --text: #1f2937;
+    --muted: #7a8699;
+    --line: #e8ecf3;
+    --accent: #3b6cf6;
+    --accent-strong: #2f5ce0;
+    --accent-soft: #eef3ff;
+    --danger: #e5484d;
+    --danger-soft: #fdecec;
+    --radius: 16px;
+    --shadow: 0 12px 32px rgba(31, 41, 55, .08), 0 2px 8px rgba(31, 41, 55, .04);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background:
+      radial-gradient(900px 520px at 8% -12%, #dfe9ff 0%, transparent 60%),
+      radial-gradient(820px 520px at 108% 4%, #e7f1ff 0%, transparent 55%),
+      var(--bg);
+    background-attachment: fixed;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 36px 16px 44px;
+  }
+  .topbar {
+    width: 100%; max-width: 760px;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; margin-bottom: 20px;
+  }
+  .brand { display: flex; align-items: center; gap: 13px; }
+  .logo {
+    width: 42px; height: 42px; border-radius: 13px;
+    display: grid; place-items: center; color: #fff;
+    background: linear-gradient(135deg, #6f97ff, var(--accent));
+    box-shadow: 0 8px 18px rgba(59, 108, 246, .32);
+  }
+  .brand h1 { margin: 0; font-size: 20px; display: flex; align-items: center; gap: 8px; }
+  .brand p { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+  .badge {
+    font-size: 11px; font-weight: 600; line-height: 1;
+    padding: 5px 8px; border-radius: 999px;
+    color: var(--accent-strong); background: var(--accent-soft); border: 1px solid #dbe6ff;
+  }
+  .nav { display: flex; gap: 2px; }
+  .nav a {
+    display: inline-block; padding: 8px 13px; border-radius: 999px;
+    color: var(--muted); text-decoration: none; font-size: 13px;
+    transition: background .15s, color .15s;
+  }
+  .nav a:hover { color: var(--accent); background: #fff; box-shadow: 0 2px 8px rgba(31, 41, 55, .06); }
+
+  .card {
+    width: 100%; max-width: 760px; background: var(--card);
+    border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow); overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 15px 20px; border-bottom: 1px solid var(--line);
+  }
+  .card-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
+  .grid { display: flex; flex-direction: column; gap: 14px; padding: 20px; }
+
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  input, textarea, button {
+    font: inherit; font-size: 14px; border-radius: 10px;
+  }
+  input {
+    flex: 1; min-width: 180px; padding: 11px 13px;
+    border: 1px solid #dbe2ee; background: #fbfcff; color: var(--text);
+    transition: border-color .15s, box-shadow .15s;
+  }
+  input::placeholder, textarea::placeholder { color: #b3bccb; }
+  input:focus, textarea:focus {
+    outline: none; border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(59, 108, 246, .14);
+    background: #fff;
+  }
+  textarea {
+    width: 100%; min-height: 220px; padding: 14px;
+    border: 1px solid #dbe2ee; background: #fbfcff; color: var(--text);
+    line-height: 1.75; resize: vertical;
+    transition: border-color .15s, box-shadow .15s;
+  }
+
+  .btn {
+    appearance: none; border: 0; border-radius: 10px;
+    padding: 10px 18px; font-size: 14px; font-weight: 600;
+    color: #fff; background: var(--accent); cursor: pointer;
+    transition: background .15s, transform .05s, box-shadow .15s;
+  }
+  .btn:hover { background: var(--accent-strong); box-shadow: 0 6px 14px rgba(59, 108, 246, .28); }
+  .btn:active { transform: translateY(1px); }
+  .btn.ghost { color: var(--accent-strong); background: var(--accent-soft); }
+  .btn.ghost:hover { background: #e3ecff; box-shadow: none; }
+  .btn.danger { color: var(--danger); background: var(--danger-soft); }
+  .btn.danger:hover { background: #fbdcdc; box-shadow: none; }
+  .btn.subtle { color: var(--muted); background: #f1f4f9; }
+  .btn.subtle:hover { color: var(--text); background: #e8edf5; box-shadow: none; }
+
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .actions .btn { flex: 1; min-width: 96px; }
+  .tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .tools .btn { padding: 8px 14px; font-size: 13px; }
+  .hint { font-size: 12px; color: var(--muted); }
+  .counter { margin-left: auto; font-size: 12px; color: var(--muted); }
+
+  .card-foot {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 13px 20px;
+    border-top: 1px solid var(--line); background: #fbfcfe;
+  }
+  .card-foot a { color: var(--accent); text-decoration: none; font-size: 13px; }
+  .card-foot a:hover { text-decoration: underline; }
+
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+  #toast {
+    position: fixed; left: 50%; bottom: 22%; transform: translateX(-50%);
+    padding: 10px 18px; border-radius: 10px;
+    background: rgba(23, 30, 43, .86); color: #fff; font-size: 13px;
+    opacity: 0; pointer-events: none; transition: opacity .25s;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+  }
+  #toast.show { opacity: 1; }
+
+  @media (max-width: 560px) {
+    body { padding: 20px 12px 32px; }
+    .brand p { display: none; }
+    .actions .btn { flex: 1 1 40%; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="9" y="9" width="12" height="12" rx="2"/>
+        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+      </svg>
+    </span>
+    <div>
+      <h1>网络剪贴板 <span class="badge">共享</span></h1>
+      <p>一个 key 对应一份文本，换设备也能接着用</p>
+    </div>
+  </div>
+  <nav class="nav"><a href="/">文件与剪贴板</a><a href="/private" title="需要密码">私有页</a></nav>
+</header>
+
+<main class="card">
+  <div class="card-head">
+    <h2>文本</h2>
+    <span class="hint">保存后可通过 URL 分享</span>
+  </div>
+  <div class="grid">
+    <div class="row">
+      <label class="sr-only" for="key">key</label>
+      <input id="key" placeholder="输入 key，或点右侧随机生成" autocomplete="off" />
+      <button type="button" id="randomKey" class="btn ghost">随机生成</button>
+    </div>
+
+    <label class="sr-only" for="value">内容</label>
+    <textarea id="value" placeholder="在这里输入要同步的内容…"></textarea>
+
+    <div class="actions">
+      <button type="button" id="save" class="btn">保存</button>
+      <button type="button" id="load" class="btn ghost">读取</button>
+      <button type="button" id="remove" class="btn danger">删除</button>
+    </div>
+
+    <div class="tools">
+      <button type="button" id="copyURL" class="btn subtle">复制 URL</button>
+      <button type="button" id="copyContent" class="btn subtle">复制内容</button>
+      <span class="counter" id="counter">0 字符</span>
+    </div>
+  </div>
+  <div class="card-foot">
+    <span class="hint">数据保存在这台机器上</span>
+    <a href="/">去传文件 →</a>
+  </div>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+  var $ = function (id) { return document.getElementById(id); };
+  var toastTimer;
+
+  function toast(msg) {
+    var el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2000);
+  }
+
+  function request(path, params, method) {
+    var opts = { method: method, cache: 'no-store' };
+    if (method === 'GET') {
+      path += '?' + new URLSearchParams(params).toString();
+    } else {
+      opts.headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
+      opts.body = new URLSearchParams(params).toString();
+    }
+    return fetch(path, opts).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (!res.ok && !data.msg) {
+          throw new Error('HTTP ' + res.status);
+        }
+        return data;
+      });
+    });
+  }
+
+  function currentKey() {
+    var key = $('key').value.trim();
+    if (!key) {
+      toast('请输入 key');
+    }
+    return key;
+  }
+
+  function saveValue() {
+    var key = currentKey();
+    if (!key) return;
+    request('/api/save', { key: key, value: $('value').value }, 'POST')
+      .then(function (data) {
+        if (data.status === 1) {
+          history.pushState(null, '', '?key=' + encodeURIComponent(key));
+          toast('保存成功');
+        } else {
+          toast(data.msg || '保存失败');
+        }
+      })
+      .catch(function () { toast('网络错误'); });
+  }
+
+  function loadValue() {
+    var key = currentKey();
+    if (!key) return;
+    request('/api/get', { key: key }, 'GET')
+      .then(function (data) {
+        if (data.status === 1) {
+          $('value').value = data.value;
+          updateCounter();
+          toast('读取成功');
+        } else {
+          toast(data.msg || '读取失败');
+        }
+      })
+      .catch(function () { toast('网络错误'); });
+  }
+
+  function deleteValue() {
+    var key = currentKey();
+    if (!key) return;
+    if (!confirm('确定删除 key「' + key + '」的内容？')) return;
+    request('/api/delete', { key: key }, 'POST')
+      .then(function (data) {
+        if (data.status === 1) {
+          $('value').value = '';
+          updateCounter();
+          toast('删除成功');
+        } else {
+          toast(data.msg || '删除失败');
+        }
+      })
+      .catch(function () { toast('网络错误'); });
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text);
+    }
+    // 局域网 http 访问不是安全上下文，退回 execCommand。
+    return new Promise(function (resolve, reject) {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      ok ? resolve() : reject(new Error('copy failed'));
+    });
+  }
+
+  function copyURL() {
+    var key = currentKey();
+    if (!key) return;
+    var url = location.origin + location.pathname + '?key=' + encodeURIComponent(key);
+    copyText(url).then(
+      function () { toast('URL 复制成功'); },
+      function () { toast('URL 复制失败'); }
+    );
+  }
+
+  function copyContent() {
+    var content = $('value').value;
+    if (!content) {
+      toast('没有可复制的内容');
+      return;
+    }
+    copyText(content).then(
+      function () { toast('内容复制成功'); },
+      function () { toast('内容复制失败'); }
+    );
+  }
+
+  function randomKey() {
+    var chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    var bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    var key = '';
+    for (var i = 0; i < bytes.length; i++) {
+      key += chars[bytes[i] % chars.length];
+    }
+    $('key').value = key;
+    $('value').focus();
+    toast('已生成随机 key');
+  }
+
+  function updateCounter() {
+    $('counter').textContent = $('value').value.length.toLocaleString() + ' 字符';
+  }
+
+  $('randomKey').addEventListener('click', randomKey);
+  $('save').addEventListener('click', saveValue);
+  $('load').addEventListener('click', loadValue);
+  $('remove').addEventListener('click', deleteValue);
+  $('copyURL').addEventListener('click', copyURL);
+  $('copyContent').addEventListener('click', copyContent);
+  $('value').addEventListener('input', updateCounter);
+
+  $('key').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      loadValue();
+    }
+  });
+  $('value').addEventListener('keydown', function (e) {
+    if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+      e.preventDefault();
+      saveValue();
+    }
+  });
+
+  updateCounter();
+
+  var sharedKey = new URLSearchParams(location.search).get('key');
+  if (sharedKey) {
+    $('key').value = sharedKey;
+    loadValue();
+  }
+</script>
+</body>
+</html>

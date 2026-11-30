@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>{{if .base}}私有空间{{else}}文件与剪贴板{{end}}</title>
+<style>
+  :root {
+    --bg: #eef2f8;
+    --card: #ffffff;
+    --text: #1f2937;
+    --muted: #7a8699;
+    --line: #e8ecf3;
+    --accent: #3b6cf6;
+    --accent-strong: #2f5ce0;
+    --accent-soft: #eef3ff;
+    --danger: #e5484d;
+    --danger-soft: #fdecec;
+    --radius: 16px;
+    --shadow: 0 12px 32px rgba(31, 41, 55, .08), 0 2px 8px rgba(31, 41, 55, .04);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background:
+      radial-gradient(900px 520px at 8% -12%, #dfe9ff 0%, transparent 60%),
+      radial-gradient(820px 520px at 108% 4%, #e7f1ff 0%, transparent 55%),
+      var(--bg);
+    background-attachment: fixed;
+  }
+  a { color: var(--accent); }
+  .page { max-width: 1080px; margin: 0 auto; padding: 36px 20px 44px; }
+
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; margin-bottom: 24px;
+  }
+  .brand { display: flex; align-items: center; gap: 13px; min-width: 0; }
+  .logo {
+    flex: 0 0 auto; width: 42px; height: 42px; border-radius: 13px;
+    display: grid; place-items: center; color: #fff;
+    background: linear-gradient(135deg, #6f97ff, var(--accent));
+    box-shadow: 0 8px 18px rgba(59, 108, 246, .32);
+  }
+  .brand h1 {
+    display: flex; align-items: center; gap: 8px; white-space: nowrap;
+    margin: 0; font-size: 20px; letter-spacing: .2px;
+  }
+  .brand p { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+  .badge {
+    font-size: 11px; font-weight: 600; line-height: 1;
+    padding: 5px 8px; border-radius: 999px;
+    color: #8a5a00; background: #fff3d6; border: 1px solid #ffe0a3;
+  }
+  .badge.ghost {
+    color: var(--accent-strong); background: var(--accent-soft); border-color: #dbe6ff;
+  }
+  .nav { display: flex; gap: 2px; flex-wrap: wrap; justify-content: flex-end; }
+  .nav a {
+    display: inline-block; padding: 8px 13px; border-radius: 999px;
+    color: var(--muted); text-decoration: none; font-size: 13px;
+    transition: background .15s, color .15s;
+  }
+  .nav a:hover { color: var(--accent); background: #fff; box-shadow: 0 2px 8px rgba(31, 41, 55, .06); }
+
+  .grid {
+    display: grid; gap: 20px;
+    grid-template-columns: minmax(300px, 1fr) minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .side { order: -1; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  @media (max-width: 840px) {
+    .page { padding: 24px 14px 32px; }
+    .grid { grid-template-columns: 1fr; }
+    .side { order: 0; }
+    .topbar { margin-bottom: 18px; }
+  }
+  @media (max-width: 560px) {
+    .topbar { flex-wrap: wrap; }
+    .brand p { display: none; }
+    .nav { width: 100%; justify-content: flex-end; }
+    #message { min-height: 220px; }
+    .file-list { max-height: 50vh; }
+  }
+
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--radius); box-shadow: var(--shadow);
+    overflow: hidden; min-width: 0;
+  }
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 15px 20px; border-bottom: 1px solid var(--line);
+  }
+  .card-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
+
+  .hint { font-size: 12px; color: var(--muted); }
+  .hint.dirty { color: #b26a00; }
+
+  .clipboard-card { display: flex; flex-direction: column; }
+  .clipboard-form { display: flex; flex-direction: column; flex: 1; }
+  #message {
+    flex: 1;
+    width: 100%; min-height: 360px; padding: 20px;
+    border: 0; outline: none; resize: vertical;
+    font: inherit; font-size: 14px; line-height: 1.75;
+    color: var(--text); background: transparent;
+  }
+  #message::placeholder { color: #b3bccb; }
+  .card-foot {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 14px 20px;
+    border-top: 1px solid var(--line); background: #fbfcfe;
+  }
+
+  .btn {
+    appearance: none; border: 0; border-radius: 10px;
+    padding: 10px 18px; font: inherit; font-size: 14px; font-weight: 600;
+    color: #fff; background: var(--accent); cursor: pointer;
+    transition: background .15s, transform .05s, box-shadow .15s;
+  }
+  .btn:hover { background: var(--accent-strong); box-shadow: 0 6px 14px rgba(59, 108, 246, .28); }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
+  .btn.ghost { color: var(--accent-strong); background: var(--accent-soft); }
+  .btn.ghost:hover { background: #e3ecff; box-shadow: none; }
+  .btn.danger { color: var(--danger); background: var(--danger-soft); }
+  .btn.danger:hover { background: #fbdcdc; box-shadow: none; }
+
+  .upload-form { padding: 18px 20px 20px; }
+  .dropzone {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    padding: 26px 16px; text-align: center; cursor: pointer;
+    border: 1.5px dashed #d3dbe9; border-radius: 14px;
+    background: #f8faff; color: var(--muted);
+    transition: border-color .15s, background .15s;
+  }
+  .dropzone:hover, .dropzone.dragover { border-color: var(--accent); background: var(--accent-soft); }
+  .dropzone svg { color: #8fa6d8; }
+  .dz-title { font-size: 14px; font-weight: 600; color: var(--text); }
+  .dz-sub { font-size: 12px; }
+  .dz-file { display: none; margin-top: 4px; font-size: 12px; color: var(--accent-strong); word-break: break-all; }
+  .dropzone.has-file .dz-file { display: block; }
+
+  .upload-actions { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+  .loading { display: none; align-items: center; gap: 10px; margin-top: 14px; }
+  .loading progress {
+    flex: 1; height: 8px; appearance: none; border: 0; border-radius: 999px; overflow: hidden;
+  }
+  .loading progress::-webkit-progress-bar { background: #e8edf7; border-radius: 999px; }
+  .loading progress::-webkit-progress-value {
+    background: linear-gradient(90deg, #6f97ff, var(--accent)); border-radius: 999px;
+  }
+  .loading progress::-moz-progress-bar { background: var(--accent); border-radius: 999px; }
+
+  .file-toolbar { padding: 12px 20px 0; }
+  .file-toolbar input {
+    width: 100%; padding: 9px 12px; font-size: 13px;
+    border: 1px solid #dbe2ee; border-radius: 9px; background: #fbfcff;
+    color: var(--text); transition: border-color .15s, box-shadow .15s;
+  }
+  .file-toolbar input:focus {
+    outline: none; border-color: var(--accent); background: #fff;
+    box-shadow: 0 0 0 3px rgba(59, 108, 246, .14);
+  }
+  .file-list {
+    list-style: none; margin: 0; padding: 0;
+    max-height: 430px; overflow-y: auto; overscroll-behavior: contain;
+  }
+  .file-list.fade {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+  }
+  .file-list::-webkit-scrollbar { width: 8px; }
+  .file-list::-webkit-scrollbar-thumb { background: #d6deea; border-radius: 8px; }
+  .file-list::-webkit-scrollbar-track { background: transparent; }
+  .file-list:empty::after {
+    content: "还没有文件"; display: block; padding: 30px 20px;
+    text-align: center; font-size: 13px; color: var(--muted);
+  }
+  .file-empty { padding: 26px 20px; text-align: center; font-size: 13px; color: var(--muted); }
+  .file-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 20px; border-top: 1px solid var(--line);
+  }
+  .file-row:hover { background: #fafcff; }
+  .file-row:first-child { border-top: 0; }
+  .file-icon { flex: 0 0 auto; width: 20px; height: 20px; color: #9aa7bc; }
+  .file-meta { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+  .file-name {
+    font-size: 13px; color: var(--text);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .file-size { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .file-ops { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+  .file-ops a {
+    font-size: 12px; text-decoration: none; color: var(--accent-strong);
+    padding: 6px 9px; border-radius: 8px; transition: background .15s;
+  }
+  .file-ops a:hover { background: var(--accent-soft); }
+  .file-ops a.view { color: var(--accent); }
+  .file-ops a.danger { color: var(--danger); }
+  .file-ops a.danger:hover { background: var(--danger-soft); }
+
+  .viewer {
+    position: fixed; inset: 0; z-index: 50; padding: 24px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .viewer[hidden] { display: none; }
+  .viewer-backdrop {
+    position: absolute; inset: 0;
+    background: rgba(17, 24, 39, .55);
+    -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+  }
+  .viewer-panel {
+    position: relative; width: 100%; max-width: 860px; max-height: 86vh;
+    display: flex; flex-direction: column; overflow: hidden;
+    background: #fff; border-radius: 16px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, .28);
+  }
+  .viewer-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line);
+  }
+  .viewer-head h2 {
+    margin: 0; font-size: 15px; min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .viewer-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+  .viewer-actions .btn { padding: 8px 12px; font-size: 13px; text-decoration: none; }
+  .viewer-body { padding: 18px; overflow: auto; background: #fbfcfe; min-height: 120px; }
+  .viewer-text {
+    margin: 0; padding: 16px; background: #fff;
+    border: 1px solid var(--line); border-radius: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px; line-height: 1.7;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .viewer-img-wrap { display: flex; align-items: center; justify-content: center; min-height: 200px; }
+  .viewer-img {
+    max-width: 100%; max-height: calc(86vh - 150px);
+    border-radius: 8px; background: #fff;
+  }
+  .viewer-note { margin: 0; padding: 30px 10px; text-align: center; color: var(--muted); font-size: 13px; }
+  body.viewer-open { overflow: hidden; }
+  @media (max-width: 560px) {
+    .viewer { padding: 10px; }
+    .viewer-panel { max-height: 92vh; }
+    .viewer-body { padding: 12px; }
+  }
+
+  .page-foot {
+    margin-top: 30px; text-align: center;
+    font-size: 11px; color: #a6b0c0; letter-spacing: .4px;
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/>
+          <path d="M18 2l4 4-8 8h-4v-4z"/>
+        </svg>
+      </span>
+      <div>
+        <h1>文件与剪贴板
+          {{if .base}}<span class="badge">私有</span>{{else}}<span class="badge ghost">共享</span>{{end}}
+        </h1>
+        <p>{{if .base}}仅自己可见，数据保存在本机{{else}}局域网内快速传文件、同步文本{{end}}</p>
+      </div>
+    </div>
+    <nav class="nav">
+      {{if .base}}
+      <a href="/">公开页</a>
+      <a href="/board">内容剪贴板</a>
+      {{else}}
+      <a href="/board">内容剪贴板</a>
+      <a href="/private" title="需要密码">私有页</a>
+      {{end}}
+    </nav>
+  </header>
+
+  <section class="grid">
+    <article class="card clipboard-card">
+      <div class="card-head">
+        <h2>剪贴板</h2>
+        <span class="hint" id="charCount">0 字符</span>
+      </div>
+      <form id="saveForm" class="clipboard-form">
+        <textarea id="message" name="content" rows="14" spellcheck="false"
+                  placeholder="在这里输入或粘贴内容…">{{.content}}</textarea>
+        <div class="card-foot">
+          <span class="hint" id="saveHint">保存后，其他设备打开本页即可看到</span>
+          <button type="button" class="btn" onclick="saveContent()">保存内容</button>
+        </div>
+      </form>
+    </article>
+
+    <aside class="side">
+      <article class="card">
+        <div class="card-head">
+          <h2>上传文件</h2>
+          <span class="hint">最大 200 MB</span>
+        </div>
+        <form id="uploadForm" enctype="multipart/form-data" action="" method="post" class="upload-form">
+          <label class="dropzone" id="dropzone" for="fileInput">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 16V4"/><path d="m7 9 5-5 5 5"/>
+              <path d="M5 16v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3"/>
+            </svg>
+            <span class="dz-title">点击选择文件</span>
+            <span class="dz-sub">也可以把文件拖到这里</span>
+            <span class="dz-file" id="fileName"></span>
+            <input id="fileInput" type="file" name="uploadfile" hidden />
+          </label>
+          <input type="hidden" name="token" value="{{.token}}" />
+          <div class="upload-actions">
+            <button type="button" class="btn" id="uploadBtn" onclick="uploadFile()">上传</button>
+            <span class="hint" id="uploadStatus"></span>
+          </div>
+          <span class="loading" id="loadingIndicator">
+            <progress id="uploadProgress" value="0" max="100"></progress>
+            <span class="hint" id="progressText">0%</span>
+          </span>
+        </form>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>文件列表</h2>
+          <span class="hint" id="fileCount"></span>
+        </div>
+        <div class="file-toolbar" id="fileToolbar" hidden>
+          <input id="fileFilter" type="search" placeholder="筛选文件名…" autocomplete="off" aria-label="筛选文件" />
+        </div>
+        <ul class="file-list" id="fileList">{{.list}}</ul>
+        <div class="file-empty" id="fileEmpty" hidden>没有匹配的文件</div>
+      </article>
+    </aside>
+  </section>
+
+  <footer class="page-foot">NETCUT · 本机服务</footer>
+</div>
+
+<div class="viewer" id="viewer" hidden>
+  <div class="viewer-backdrop" id="viewerBackdrop"></div>
+  <div class="viewer-panel" role="dialog" aria-modal="true" aria-labelledby="viewerTitle">
+    <div class="viewer-head">
+      <h2 id="viewerTitle"></h2>
+      <div class="viewer-actions">
+        <a id="viewerDownload" class="btn ghost" href="#" download>下载</a>
+        <button type="button" id="viewerClose" class="btn ghost">关闭</button>
+      </div>
+    </div>
+    <div class="viewer-body" id="viewerBody"></div>
+  </div>
+</div>
+
+<script>
+  var base = '{{.base}}';
+
+  var message = document.getElementById('message');
+  var charCount = document.getElementById('charCount');
+  var saveHint = document.getElementById('saveHint');
+  var fileInput = document.getElementById('fileInput');
+  var dropzone = document.getElementById('dropzone');
+  var uploadBtn = document.getElementById('uploadBtn');
+
+  function updateCharCount() {
+    charCount.textContent = message.value.length.toLocaleString() + ' 字符';
+  }
+
+  message.addEventListener('input', function () {
+    updateCharCount();
+    saveHint.textContent = '有未保存的修改';
+    saveHint.classList.add('dirty');
+  });
+  updateCharCount();
+
+  function updateFileName() {
+    var f = fileInput.files && fileInput.files[0];
+    var label = document.getElementById('fileName');
+    if (!f) {
+      dropzone.classList.remove('has-file');
+      label.textContent = '';
+      return;
+    }
+    var kb = f.size / 1024;
+    var size = kb < 1024 ? kb.toFixed(0) + ' KB' : (kb / 1024).toFixed(1) + ' MB';
+    label.textContent = f.name + ' · ' + size;
+    dropzone.classList.add('has-file');
+  }
+  fileInput.addEventListener('change', updateFileName);
+
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    dropzone.addEventListener(ev, function (e) {
+      e.preventDefault();
+      dropzone.classList.add('dragover');
+    });
+  });
+  ['dragleave', 'drop'].forEach(function (ev) {
+    dropzone.addEventListener(ev, function (e) {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+    });
+  });
+  dropzone.addEventListener('drop', function (e) {
+    if (e.dataTransfer && e.dataTransfer.files.length) {
+      fileInput.files = e.dataTransfer.files;
+      updateFileName();
+    }
+  });
+
+  function setUploadStatus(text) {
+    document.getElementById('uploadStatus').textContent = text;
+  }
+
+  function setProgress(percent) {
+    document.getElementById('uploadProgress').value = percent;
+    document.getElementById('progressText').textContent = percent.toFixed(0) + '%';
+  }
+
+  var uploading = false;
+  function uploadFile() {
+    if (uploading) return;
+    if (!fileInput.files || !fileInput.files.length) {
+      setUploadStatus('请先选择文件');
+      return;
+    }
+    uploading = true;
+    uploadBtn.disabled = true;
+    setUploadStatus('');
+
+    var form = document.getElementById('uploadForm');
+    var formData = new FormData(form);
+    var xhr = new XMLHttpRequest();
+    var loading = document.getElementById('loadingIndicator');
+
+    loading.style.display = 'flex';
+    setProgress(0);
+
+    xhr.open('POST', base + '/upload', true);
+    xhr.upload.onprogress = function (event) {
+      if (event.lengthComputable) {
+        setProgress((event.loaded / event.total) * 100);
+      }
+    };
+    xhr.onload = function () {
+      loading.style.display = 'none';
+      uploadBtn.disabled = false;
+      uploading = false;
+      if (xhr.status === 200) {
+        location.reload();
+      } else {
+        var msg = (xhr.responseText || '').trim();
+        setUploadStatus(msg || '上传失败，请重试');
+      }
+    };
+    xhr.onerror = function () {
+      loading.style.display = 'none';
+      uploadBtn.disabled = false;
+      uploading = false;
+      setUploadStatus('网络错误，上传失败');
+    };
+    xhr.send(formData);
+  }
+
+  function saveContent() {
+    var form = document.getElementById('saveForm');
+    var formData = new FormData(form);
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', base + '/save', true);
+    xhr.onload = function () {
+      if (xhr.status === 200) {
+        location.reload();
+      } else {
+        saveHint.textContent = '保存失败，请重试';
+        saveHint.classList.add('dirty');
+      }
+    };
+    xhr.onerror = function () {
+      saveHint.textContent = '网络错误，保存失败';
+      saveHint.classList.add('dirty');
+    };
+    xhr.send(formData);
+  }
+
+  function deleteFile(name) {
+    if (!confirm('确定删除「' + name.split('/').pop() + '」？')) return;
+    fetch(base + '/remove?name=' + encodeURIComponent(name))
+      .then(function (res) {
+        if (!res.ok) throw new Error('delete failed');
+        location.reload();
+      })
+      .catch(function () { alert('删除失败，请重试'); });
+  }
+
+  var viewer = document.getElementById('viewer');
+  var viewerBody = document.getElementById('viewerBody');
+  var viewerTitle = document.getElementById('viewerTitle');
+  var viewerDownload = document.getElementById('viewerDownload');
+  var viewerClose = document.getElementById('viewerClose');
+
+  function viewerNote(text) {
+    var p = document.createElement('p');
+    p.className = 'viewer-note';
+    p.textContent = text;
+    viewerBody.innerHTML = '';
+    viewerBody.appendChild(p);
+  }
+
+  function closeViewer() {
+    viewer.hidden = true;
+    viewerBody.innerHTML = '';
+    document.body.classList.remove('viewer-open');
+  }
+
+  function openViewer(link) {
+    var row = link.closest('.file-row');
+    var href = link.getAttribute('href');
+    var name = row.dataset.name.split('/').pop();
+    var size = Number(row.dataset.size) || 0;
+    var kind = link.dataset.kind;
+
+    viewerTitle.textContent = name;
+    viewerDownload.href = href;
+    viewerDownload.setAttribute('download', name);
+    viewer.hidden = false;
+    document.body.classList.add('viewer-open');
+    viewerClose.focus();
+
+    if (kind === 'image') {
+      var wrap = document.createElement('div');
+      wrap.className = 'viewer-img-wrap';
+      var img = document.createElement('img');
+      img.className = 'viewer-img';
+      img.alt = name;
+      img.onerror = function () { viewerNote('图片加载失败，可能格式不支持，请下载查看。'); };
+      img.src = href;
+      wrap.appendChild(img);
+      viewerBody.innerHTML = '';
+      viewerBody.appendChild(wrap);
+      return;
+    }
+
+    if (size > 512 * 1024) {
+      viewerNote('文件较大（' + formatSize(size) + '），请下载后查看。');
+      return;
+    }
+
+    viewerNote('加载中…');
+    fetch(href, { cache: 'no-store' })
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.text();
+      })
+      .then(function (text) {
+        var pre = document.createElement('pre');
+        pre.className = 'viewer-text';
+        pre.textContent = text;
+        viewerBody.innerHTML = '';
+        viewerBody.appendChild(pre);
+      })
+      .catch(function () { viewerNote('读取失败，请稍后重试。'); });
+  }
+
+  document.getElementById('fileList').addEventListener('click', function (e) {
+    var link = e.target.closest('a.view');
+    if (!link) return;
+    e.preventDefault();
+    openViewer(link);
+  });
+  viewerClose.addEventListener('click', closeViewer);
+  document.getElementById('viewerBackdrop').addEventListener('click', closeViewer);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !viewer.hidden) closeViewer();
+  });
+
+  var fileRows = Array.prototype.slice.call(document.querySelectorAll('#fileList .file-row'));
+  var fileCount = document.getElementById('fileCount');
+  var fileToolbar = document.getElementById('fileToolbar');
+  var fileFilter = document.getElementById('fileFilter');
+  var fileEmpty = document.getElementById('fileEmpty');
+
+  function formatSize(n) {
+    if (n < 1024) return n + ' B';
+    var units = ['KB', 'MB', 'GB', 'TB'];
+    var i = -1;
+    do { n /= 1024; i++; } while (n >= 1024 && i < units.length - 1);
+    return n.toFixed(1) + ' ' + units[i];
+  }
+
+  function visibleRows() {
+    return fileRows.filter(function (row) { return row.style.display !== 'none'; });
+  }
+
+  function updateFileCount() {
+    if (!fileRows.length) {
+      fileCount.textContent = '';
+      return;
+    }
+    var visible = visibleRows();
+    if (visible.length === fileRows.length) {
+      var total = 0;
+      visible.forEach(function (row) { total += Number(row.dataset.size) || 0; });
+      fileCount.textContent = '共 ' + fileRows.length + ' 个 · ' + formatSize(total);
+    } else {
+      fileCount.textContent = visible.length + ' / ' + fileRows.length + ' 个';
+    }
+    fileEmpty.hidden = visible.length !== 0;
+  }
+
+  var fileList = document.getElementById('fileList');
+
+  function updateFileFade() {
+    var more = fileList.scrollHeight - fileList.scrollTop - fileList.clientHeight > 1;
+    fileList.classList.toggle('fade', more);
+  }
+
+  if (fileRows.length > 8) {
+    fileToolbar.hidden = false;
+    fileFilter.addEventListener('input', function () {
+      var q = fileFilter.value.trim().toLowerCase();
+      fileRows.forEach(function (row) {
+        var hit = !q || row.dataset.name.toLowerCase().indexOf(q) !== -1;
+        row.style.display = hit ? '' : 'none';
+      });
+      fileList.scrollTop = 0;
+      updateFileCount();
+      updateFileFade();
+    });
+  }
+  updateFileCount();
+  updateFileFade();
+  fileList.addEventListener('scroll', updateFileFade);
+  window.addEventListener('resize', updateFileFade);
+</script>
+</body>
+</html>
